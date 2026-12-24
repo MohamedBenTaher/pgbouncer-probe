@@ -1,0 +1,9 @@
+/bin/
+/pgbouncer-probe
+*.exe
+*.test
+*.out
+coverage.txt
+.idea/
+.vscode/
+lab/.env
