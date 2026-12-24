@@ -1,0 +1,6 @@
+; Staging userlist for pgbouncer-probe. Passwords are lab fixtures only.
+"admin" "admin-staging"
+"auth_user" "auth-user-staging"
+"appuser" "app-staging"
+"nopwuser" ""
+"scramdemo" "SCRAM-SHA-256$4096:cGdib3VuY2VycHJvYmVsYWI=$pPIgxZfghGOWofOYXpYUj+3kX+QKEsmKVaSuTLcWTTM=:ELWWfBfU6vpUjbQiQo46zgpM1EUpLI2HQoCDZ07dmyE="

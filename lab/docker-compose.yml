@@ -1,0 +1,56 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    ports:
+      - "5432:5432"
+
+  pgbouncer-1261:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PGBOUNCER_VERSION: "1.26.1"
+        PGBOUNCER_SHA256: "00886a2994b4844cd37110970df777772cfc42a74c400522c82fba509a3f42d9"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./config:/etc/pgbouncer:ro
+    ports:
+      - "6432:6432"
+    healthcheck:
+      test: ["CMD-SHELL", "pgbouncer --version"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  pgbouncer-1262:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PGBOUNCER_VERSION: "1.26.2"
+        PGBOUNCER_SHA256: "bc3c7241160cda1648d34a89bea317b2a0be5db0a276b4232b4a880d603956d7"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./config:/etc/pgbouncer:ro
+    ports:
+      - "6433:6432"
+    healthcheck:
+      test: ["CMD-SHELL", "pgbouncer --version"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
