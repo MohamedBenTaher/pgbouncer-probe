@@ -1,8 +1,117 @@
 # pgbouncer-probe
 
-Defensive Go CLI that statically lints PgBouncer configs (`pgbouncer.ini`, `auth_file`, `auth_hba_file`) and runs **staging-only** self-checks for the ten CVEs fixed in [PgBouncer 1.26.2](https://www.pgbouncer.org/changelog.html) (2026-12-15, “Ten for the price of one”).
+[![CI](https://github.com/MohamedBenTaher/pgbouncer-probe/actions/workflows/ci.yml/badge.svg)](https://github.com/MohamedBenTaher/pgbouncer-probe/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/MohamedBenTaher/pgbouncer-probe)](https://github.com/MohamedBenTaher/pgbouncer-probe/releases)
+[![Go](https://img.shields.io/github/go-mod/go-version/MohamedBenTaher/pgbouncer-probe)](https://github.com/MohamedBenTaher/pgbouncer-probe/blob/main/go.mod)
+[![License](https://img.shields.io/github/license/MohamedBenTaher/pgbouncer-probe)](https://github.com/MohamedBenTaher/pgbouncer-probe)
 
-This repository is a CLI and Docker Compose lab. It does **not** implement crash, OOM, use-after-free, buffer-overflow, denial-of-service, cross-pool `CopyData` injection, or login-race triggers.
+> **Defensive scope.** Static lint of `pgbouncer.ini` / `auth_file` / `auth_hba_file`, plus **staging-only** self-checks for the ten CVEs fixed in [PgBouncer 1.26.2](https://www.pgbouncer.org/changelog.html). This tool does **not** crash, overflow, inject packets, or enumerate roles.
+
+![pgbouncer-probe compare: 10 CVEs, one table — PgBouncer 1.26.1 vs 1.26.2](docs/assets/compare-demo.svg)
+
+## Quickstart
+
+Requires Docker Compose and Go 1.25+.
+
+```bash
+make demo      # build CLI, start 1.26.1 + 1.26.2 lab, run compare --mode=probe
+make lab-down
+```
+
+`make demo` prints the **10 CVEs, one table** matrix: live `VULNERABLE`/`PASS` on the two auth CVEs, plus config exposure on the rest.
+
+## Install
+
+### GitHub Releases
+
+Download a binary for your OS/arch from [Releases](https://github.com/MohamedBenTaher/pgbouncer-probe/releases), then verify `checksums.txt` (SHA-256).
+
+```bash
+tar -xzf pgbouncer-probe_*_linux_amd64.tar.gz
+./pgbouncer-probe --version
+```
+
+Windows archives are `.zip`. Builds are published for `linux`, `darwin`, and `windows` on `amd64` and `arm64`.
+
+### go install
+
+```bash
+go install github.com/MohamedBenTaher/pgbouncer-probe/cmd/pgbouncer-probe@latest
+```
+
+### From source
+
+```bash
+git clone https://github.com/MohamedBenTaher/pgbouncer-probe.git
+cd pgbouncer-probe
+make build     # writes bin/pgbouncer-probe with version, commit, and date
+make test
+```
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `lint` | Static CVE posture from config files |
+| `check` | Live inspect (`SHOW VERSION` / `CONFIG` / `DATABASES`); optional staging auth probes |
+| `compare` | Side-by-side **10 CVEs, one table** for two admin DSNs |
+| `version` | Print `version`, `commit`, and `date` (`--version` also works) |
+
+`--format` is `table`, `json`, or `sarif`. `lint` / `check` exit non-zero when findings match `--fail-on` (default `vulnerable,exposed`).
+
+### lint
+
+```bash
+pgbouncer-probe lint \
+  --config lab/config/pgbouncer.ini \
+  --auth-file lab/config/userlist.txt \
+  --hba-file lab/config/pg_hba.conf \
+  --version 1.26.1 \
+  --format table
+```
+
+### check
+
+Default `--mode=inspect` is read-only.
+
+```bash
+pgbouncer-probe check \
+  --dsn 'postgres://admin:admin-staging@127.0.0.1:6432/pgbouncer?sslmode=disable' \
+  --config lab/config/pgbouncer.ini
+```
+
+Live auth probes require **all** of:
+
+- `--mode=probe`
+- `--i-understand-staging-only`
+- at least one of `--expired-user` / `--passwordless-user` (explicit staging fixtures only)
+- target host is loopback, RFC1918, or another private address, unless `--allow-remote` is set
+- hostnames containing `prod`, `prd`, `live`, or `primary` are refused unless `--allow-remote` is set
+
+```bash
+pgbouncer-probe check \
+  --dsn 'postgres://admin:admin-staging@127.0.0.1:6432/pgbouncer?sslmode=disable' \
+  --config lab/config/pgbouncer.ini \
+  --mode probe \
+  --i-understand-staging-only \
+  --expired-user expireduser \
+  --passwordless-user nopwuser
+```
+
+The empty-password SCRAM probe disables `~/.pgpass` (`passfile=/dev/null`), clears the password after parse, and sets `require_auth=scram-sha-256`.
+
+### compare
+
+```bash
+pgbouncer-probe compare \
+  --left-dsn 'postgres://admin:admin-staging@127.0.0.1:6432/pgbouncer?sslmode=disable' \
+  --right-dsn 'postgres://admin:admin-staging@127.0.0.1:6433/pgbouncer?sslmode=disable' \
+  --config lab/config/pgbouncer.ini \
+  --mode probe \
+  --i-understand-staging-only \
+  --expired-user expireduser \
+  --passwordless-user nopwuser
+```
 
 ## What it checks
 
@@ -23,75 +132,6 @@ Upstream defaults used when a key is unset (from `src/main.c` at 1.26.2): `auth_
 
 `SHOW VERSION` is parsed with `^PgBouncer (\d+)\.(\d+)\.(\d+)`. Distro packages may backport fixes without changing that string.
 
-## Build
-
-Requires Go 1.25+ (for `pgx` `require_auth`).
-
-```bash
-make build
-make test
-```
-
-## Commands
-
-### lint
-
-```bash
-pgbouncer-probe lint \
-  --config lab/config/pgbouncer.ini \
-  --auth-file lab/config/userlist.txt \
-  --hba-file lab/config/pg_hba.conf \
-  --version 1.26.1 \
-  --format table
-```
-
-`--format` is `table`, `json`, or `sarif`. Exit code is non-zero when findings match `--fail-on` (default `vulnerable,exposed`).
-
-### check
-
-Read-only inspection is the default (`--mode=inspect`): `SHOW VERSION`, `SHOW CONFIG`, `SHOW DATABASES` over a single `pgx` connection using the simple query protocol.
-
-```bash
-pgbouncer-probe check \
-  --dsn 'postgres://admin:admin-staging@127.0.0.1:6432/pgbouncer?sslmode=disable' \
-  --config lab/config/pgbouncer.ini
-```
-
-Live auth probes require every guard below:
-
-- `--mode=probe`
-- `--i-understand-staging-only`
-- at least one of `--expired-user` / `--passwordless-user` (explicit staging fixtures only; no role enumeration)
-- target host is `localhost`, loopback, RFC1918, or another private address, unless `--allow-remote` is set
-- hostnames containing `prod`, `prd`, `live`, or `primary` are refused unless `--allow-remote` is set
-
-```bash
-pgbouncer-probe check \
-  --dsn 'postgres://admin:admin-staging@127.0.0.1:6432/pgbouncer?sslmode=disable' \
-  --config lab/config/pgbouncer.ini \
-  --mode probe \
-  --i-understand-staging-only \
-  --expired-user expireduser \
-  --passwordless-user nopwuser
-```
-
-The empty-password SCRAM probe disables `~/.pgpass` (`passfile=/dev/null`), clears the password after parse, and sets `require_auth=scram-sha-256`.
-
-### compare
-
-Prints a side-by-side **10 CVEs, one table** matrix (for example 1.26.1 vs 1.26.2):
-
-```bash
-pgbouncer-probe compare \
-  --left-dsn 'postgres://admin:admin-staging@127.0.0.1:6432/pgbouncer?sslmode=disable' \
-  --right-dsn 'postgres://admin:admin-staging@127.0.0.1:6433/pgbouncer?sslmode=disable' \
-  --config lab/config/pgbouncer.ini \
-  --mode probe \
-  --i-understand-staging-only \
-  --expired-user expireduser \
-  --passwordless-user nopwuser
-```
-
 ## Lab
 
 `lab/` builds PgBouncer 1.26.1 and 1.26.2 from the official tarballs (SHA-256 verified) and runs them in front of `postgres:17`.
@@ -103,32 +143,6 @@ pgbouncer-probe compare \
 
 Staging fixtures: `auth_user` with a `SECURITY DEFINER` lookup, `expireduser` (`VALID UNTIL '1999-01-01'`), `nopwuser` (login, no password), `appuser`, and `admin`.
 
-```bash
-make demo      # build CLI, start lab, wait, run compare
-make lab-down
-```
-
-Example `compare --mode=probe` matrix from the lab (1.26.1 vs 1.26.2):
-
-```
-10 CVEs, one table
-left  postgres://admin@127.0.0.1:6432/pgbouncer?sslmode=disable  (PgBouncer 1.26.1)
-right postgres://admin@127.0.0.1:6433/pgbouncer?sslmode=disable  (PgBouncer 1.26.2)
-
-CVE                 PgBouncer 1.26.1    PgBouncer 1.26.2    TITLE
-─────────────────────────────────────────────────────────────────────────
-CVE-2026-145678     VULNERABLE          PASS                auth_query NULL password accepted as "md5"
-CVE-2026-145679     EXPOSED             SAFE                HBA ldap rule mix-up on replication connections
-CVE-2026-145680     VULNERABLE          PASS                SCRAM accepts empty stored passwords
-CVE-2026-145681     EXPOSED             SAFE                Parse OOM double-free with prepared statements
-CVE-2026-145682     EXPOSED             SAFE                auth_query login resumes before unlinking auth_user connection
-CVE-2026-145683     EXPOSED             SAFE                transaction/statement pooling can leak mid-packet to another pool
-CVE-2026-145684     ADVISORY            SAFE                KILL / removed database reload use-after-free
-CVE-2026-145685     ADVISORY            SAFE                Incomplete CVE-2026-6665 SCRAM nonce stack overflow
-CVE-2026-145686     EXPOSED             SAFE                Over-long clear-text password DoS / crash
-CVE-2026-145687     EXPOSED             SAFE                log_connections + over-long startup username use-after-free
-```
-
 Lab admin DSN: `postgres://admin:admin-staging@127.0.0.1:6432/pgbouncer?sslmode=disable`
 
 ## Layout
@@ -139,5 +153,6 @@ internal/config       INI / %include / userlist / HBA parsers
 internal/rules        ten CVE evaluators
 internal/probe        admin console, guardrails, safe auth probes
 internal/report       table / JSON / SARIF
+internal/buildinfo    version / commit / date (ldflags)
 lab/                  Compose test lab
 ```
