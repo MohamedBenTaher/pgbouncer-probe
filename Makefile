@@ -1,6 +1,11 @@
 GO ?= go
 BIN ?= bin/pgbouncer-probe
 COMPOSE ?= docker compose -f lab/docker-compose.yml
+PKG := github.com/MohamedBenTaher/pgbouncer-probe/internal/buildinfo
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.1.0)
+COMMIT ?= $(shell git rev-parse --short=12 HEAD 2>/dev/null || echo none)
+DATE ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+LDFLAGS ?= -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).Date=$(DATE)
 
 LEFT_DSN ?= postgres://admin:admin-staging@127.0.0.1:6432/pgbouncer?sslmode=disable
 RIGHT_DSN ?= postgres://admin:admin-staging@127.0.0.1:6433/pgbouncer?sslmode=disable
@@ -8,7 +13,7 @@ RIGHT_DSN ?= postgres://admin:admin-staging@127.0.0.1:6433/pgbouncer?sslmode=dis
 .PHONY: build test vet lint-lab lab-up lab-down lab-wait demo clean
 
 build:
-	$(GO) build -o $(BIN) ./cmd/pgbouncer-probe
+	$(GO) build -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/pgbouncer-probe
 
 test:
 	$(GO) test -race ./...

@@ -1,4 +1,5 @@
 /bin/
+/dist/
 /pgbouncer-probe
 *.exe
 *.test

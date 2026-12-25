@@ -1,0 +1,63 @@
+version: 2
+
+project_name: pgbouncer-probe
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: pgbouncer-probe
+    main: ./cmd/pgbouncer-probe
+    binary: pgbouncer-probe
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X github.com/MohamedBenTaher/pgbouncer-probe/internal/buildinfo.Version={{.Version}}
+      - -X github.com/MohamedBenTaher/pgbouncer-probe/internal/buildinfo.Commit={{.Commit}}
+      - -X github.com/MohamedBenTaher/pgbouncer-probe/internal/buildinfo.Date={{.Date}}
+
+archives:
+  - id: default
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  use: github
+  sort: asc
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'
+      order: 0
+    - title: Bug fixes
+      regexp: '^.*?fix(\([[:word:]]+\))??!?:.+$'
+      order: 1
+    - title: Documentation
+      regexp: '^.*?(docs?|readme)(\([[:word:]]+\))??!?:.+$'
+      order: 2
+    - title: Others
+      order: 999
+
+release:
+  github:
+    owner: MohamedBenTaher
+    name: pgbouncer-probe

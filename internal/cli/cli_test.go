@@ -32,6 +32,20 @@ func TestLintExitCode(t *testing.T) {
 	}
 }
 
+func TestVersionCommand(t *testing.T) {
+	for _, arg := range []string{"version", "--version", "-v"} {
+		var stdout, stderr bytes.Buffer
+		code := Run([]string{arg}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("%s exit %d stderr=%s", arg, code, stderr.String())
+		}
+		out := stdout.String()
+		if !strings.Contains(out, "pgbouncer-probe") || !strings.Contains(out, "commit") || !strings.Contains(out, "built") {
+			t.Fatalf("%s output %q", arg, out)
+		}
+	}
+}
+
 func TestCheckProbeGuardCLI(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{"check", "--dsn", "postgres://admin@127.0.0.1:6432/pgbouncer", "--mode", "probe"}, &stdout, &stderr)

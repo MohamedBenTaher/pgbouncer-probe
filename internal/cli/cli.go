@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MohamedBenTaher/pgbouncer-probe/internal/buildinfo"
 	"github.com/MohamedBenTaher/pgbouncer-probe/internal/config"
 	"github.com/MohamedBenTaher/pgbouncer-probe/internal/probe"
 	"github.com/MohamedBenTaher/pgbouncer-probe/internal/report"
@@ -23,6 +24,7 @@ Usage:
   pgbouncer-probe lint    --config pgbouncer.ini [flags]
   pgbouncer-probe check   --dsn DSN [flags]
   pgbouncer-probe compare --left-dsn DSN --right-dsn DSN [flags]
+  pgbouncer-probe version
   pgbouncer-probe help
 
 Live auth probes never run unless --mode=probe and --i-understand-staging-only
@@ -45,8 +47,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
 		return 0
-	case "version", "--version":
-		fmt.Fprintln(stdout, "pgbouncer-probe 0.1.0")
+	case "version", "--version", "-v":
+		fmt.Fprintln(stdout, buildinfo.String())
 		return 0
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n\n%s", args[0], usage)
